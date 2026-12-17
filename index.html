@@ -1,0 +1,499 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#06070d">
+<title>Drift — interactive particle playground</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cdefs%3E%3CradialGradient id='g'%3E%3Cstop offset='0' stop-color='%23bfefff'/%3E%3Cstop offset='1' stop-color='%23a78bfa'/%3E%3C/radialGradient%3E%3C/defs%3E%3Ccircle cx='16' cy='16' r='9' fill='url(%23g)'/%3E%3C/svg%3E">
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body {
+    background: #03040a;
+    color: #e6e9f5;
+    font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    overflow: hidden;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  canvas {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    display: block;
+    cursor: crosshair;
+    touch-action: none;
+  }
+
+  .vignette {
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    background: radial-gradient(120% 90% at 50% 38%, transparent 55%, rgba(0, 0, 0, 0.5) 100%);
+  }
+
+  .hud {
+    position: fixed;
+    inset: 0;
+    z-index: 2;
+    pointer-events: none;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    padding: clamp(16px, 3vw, 32px);
+  }
+
+  .top {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 16px;
+  }
+
+  .brand { display: flex; align-items: center; gap: 13px; }
+
+  .logo {
+    width: 38px;
+    height: 38px;
+    border-radius: 12px;
+    background: conic-gradient(from 210deg, #7dd3fc, #a78bfa, #f0abfc, #7dd3fc);
+    box-shadow: 0 0 28px rgba(125, 211, 252, 0.35);
+    flex: none;
+  }
+
+  h1 {
+    margin: 0;
+    font-size: clamp(20px, 2.4vw, 26px);
+    font-weight: 650;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    line-height: 1;
+  }
+
+  .sub {
+    margin: 6px 0 0;
+    font-size: 12.5px;
+    color: #8b93ad;
+    letter-spacing: 0.02em;
+  }
+
+  .stats {
+    font-size: 12px;
+    color: #8b93ad;
+    font-variant-numeric: tabular-nums;
+    padding-top: 4px;
+    white-space: nowrap;
+  }
+  .stats span { color: #c9d3ea; }
+
+  .bottom {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 16px;
+    flex-wrap: wrap;
+  }
+
+  .hints {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    max-width: 420px;
+  }
+
+  .chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    font-size: 11px;
+    letter-spacing: 0.04em;
+    color: #8b93ad;
+    background: rgba(255, 255, 255, 0.03);
+    border: 1px solid rgba(255, 255, 255, 0.07);
+    padding: 6px 10px;
+    border-radius: 999px;
+    backdrop-filter: blur(8px);
+  }
+
+  kbd {
+    font: inherit;
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: #cfd7ec;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    border-bottom-width: 2px;
+    border-radius: 5px;
+    padding: 1px 5px;
+    background: rgba(255, 255, 255, 0.05);
+  }
+
+  .panel {
+    pointer-events: auto;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    padding: 8px;
+    border-radius: 16px;
+    background: rgba(255, 255, 255, 0.04);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    backdrop-filter: blur(14px);
+    box-shadow: 0 12px 40px rgba(0, 0, 0, 0.35);
+  }
+
+  button {
+    appearance: none;
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    background: rgba(255, 255, 255, 0.04);
+    color: #c7cde0;
+    font: inherit;
+    font-size: 12px;
+    letter-spacing: 0.02em;
+    padding: 8px 13px;
+    border-radius: 10px;
+    cursor: pointer;
+    transition: background 0.18s ease, color 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
+    white-space: nowrap;
+  }
+
+  button:hover { background: rgba(255, 255, 255, 0.09); color: #fff; }
+  button:focus-visible { outline: 2px solid #7dd3fc; outline-offset: 2px; }
+
+  button.on {
+    color: #06121c;
+    font-weight: 600;
+    background: linear-gradient(180deg, #b6ecff, #7dd3fc);
+    border-color: transparent;
+    box-shadow: 0 0 18px rgba(125, 211, 252, 0.35);
+  }
+
+  .force {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 11px;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: #8b93ad;
+    padding: 0 8px 0 6px;
+  }
+
+  .force input {
+    width: 92px;
+    accent-color: #7dd3fc;
+    cursor: pointer;
+  }
+
+  @media (hover: none) {
+    .hints { display: none; }
+    .panel { width: 100%; justify-content: center; }
+    .bottom { justify-content: center; }
+  }
+
+  @media (max-width: 560px) {
+    .stats { display: none; }
+    .panel { gap: 6px; }
+    button { padding: 8px 10px; }
+    .force input { width: 64px; }
+  }
+</style>
+</head>
+<body>
+<canvas id="c" aria-label="Interactive particle field"></canvas>
+<div class="vignette"></div>
+
+<div class="hud">
+  <header class="top">
+    <div class="brand">
+      <div class="logo" aria-hidden="true"></div>
+      <div>
+        <h1>Drift</h1>
+        <p class="sub">an interactive particle playground</p>
+      </div>
+    </div>
+    <div class="stats"><span id="count">0</span> particles</div>
+  </header>
+
+  <footer class="bottom">
+    <div class="hints">
+      <span class="chip"><kbd>move</kbd> attract</span>
+      <span class="chip"><kbd>click</kbd> burst</span>
+      <span class="chip"><kbd>space</kbd> repel</span>
+      <span class="chip"><kbd>g</kbd> gravity</span>
+    </div>
+
+    <div class="panel">
+      <button id="modeBtn" aria-pressed="false" title="Toggle attract / repel (Space)">Attract</button>
+      <button id="gravBtn" aria-pressed="false" title="Toggle gravity (G)">Gravity</button>
+      <button id="trailBtn" aria-pressed="true" class="on" title="Toggle motion trails (T)">Trails</button>
+      <button id="resetBtn" title="Reset the field (R)">Reset</button>
+      <label class="force">Force
+        <input id="force" type="range" min="0.3" max="2.5" step="0.1" value="1" aria-label="Force strength">
+      </label>
+    </div>
+  </footer>
+</div>
+
+<script>
+(() => {
+  'use strict';
+
+  const canvas = document.getElementById('c');
+  const ctx = canvas.getContext('2d', { alpha: false });
+  const countEl = document.getElementById('count');
+  const modeBtn = document.getElementById('modeBtn');
+  const gravBtn = document.getElementById('gravBtn');
+  const trailBtn = document.getElementById('trailBtn');
+  const resetBtn = document.getElementById('resetBtn');
+  const forceEl = document.getElementById('force');
+
+  const TARGET = 260;
+  const MAX = 900;
+  const BASE_RADIUS = 220;
+
+  let W = 0, H = 0, dpr = 1;
+
+  function resize() {
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    W = window.innerWidth;
+    H = window.innerHeight;
+    canvas.width = Math.floor(W * dpr);
+    canvas.height = Math.floor(H * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+  resize();
+  addEventListener('resize', resize);
+
+  const rand = (a, b) => a + Math.random() * (b - a);
+  const pick = (arr) => arr[(Math.random() * arr.length) | 0];
+
+  // Pre-rendered glow sprites, one per hue.
+  const HUES = [188, 202, 216, 238, 254, 268, 282, 296];
+  const sprites = HUES.map((hue) => {
+    const size = 64;
+    const c = document.createElement('canvas');
+    c.width = c.height = size;
+    const g = c.getContext('2d');
+    const grad = g.createRadialGradient(size / 2, size / 2, 0, size / 2, size / 2, size / 2);
+    grad.addColorStop(0, `hsla(${hue}, 100%, 80%, 1)`);
+    grad.addColorStop(0.3, `hsla(${hue}, 100%, 66%, 0.6)`);
+    grad.addColorStop(1, `hsla(${hue}, 100%, 60%, 0)`);
+    g.fillStyle = grad;
+    g.fillRect(0, 0, size, size);
+    return c;
+  });
+
+  function makeParticle(x = rand(0, W), y = rand(0, H)) {
+    return {
+      x, y,
+      vx: rand(-0.25, 0.25),
+      vy: rand(-0.25, 0.25),
+      r: rand(1.1, 3.1),
+      a: rand(0.35, 0.95),
+      sprite: pick(sprites),
+    };
+  }
+
+  let particles = [];
+  let mode = 1;        // 1 = attract, -1 = repel
+  let gravity = false;
+  let trails = true;
+  let force = 1;
+  let time = 0;
+
+  const pointer = { x: 0, y: 0, active: false, down: false };
+
+  function updateCount() {
+    countEl.textContent = particles.length;
+  }
+
+  function fill() {
+    while (particles.length < TARGET) particles.push(makeParticle());
+    updateCount();
+  }
+
+  function burst(x, y) {
+    for (let i = 0; i < 34; i++) {
+      const p = makeParticle(x, y);
+      const ang = Math.random() * Math.PI * 2;
+      const sp = rand(1.2, 6.5);
+      p.vx = Math.cos(ang) * sp;
+      p.vy = Math.sin(ang) * sp;
+      p.r = rand(0.9, 2.4);
+      particles.push(p);
+    }
+    for (const p of particles) {
+      const dx = p.x - x;
+      const dy = p.y - y;
+      const d = Math.hypot(dx, dy) || 1;
+      if (d < 280) {
+        const f = (1 - d / 280) * 10;
+        p.vx += (dx / d) * f;
+        p.vy += (dy / d) * f;
+      }
+    }
+    if (particles.length > MAX) particles.splice(0, particles.length - MAX);
+    updateCount();
+  }
+
+  function reset() {
+    particles.length = 0;
+    fill();
+  }
+
+  addEventListener('pointermove', (e) => {
+    pointer.x = e.clientX;
+    pointer.y = e.clientY;
+    pointer.active = true;
+  }, { passive: true });
+
+  addEventListener('pointerdown', (e) => {
+    if (e.target.closest('.panel')) return;
+    pointer.x = e.clientX;
+    pointer.y = e.clientY;
+    pointer.active = true;
+    pointer.down = true;
+    burst(e.clientX, e.clientY);
+  });
+
+  addEventListener('pointerup', () => { pointer.down = false; });
+  addEventListener('pointercancel', () => { pointer.down = false; });
+  document.addEventListener('pointerleave', () => { pointer.active = false; });
+
+  function step() {
+    time += 0.006;
+    const R = BASE_RADIUS * (0.7 + 0.3 * force);
+    const strength = (pointer.down ? 1.8 : 1) * force;
+
+    for (const p of particles) {
+      if (pointer.active) {
+        const dx = pointer.x - p.x;
+        const dy = pointer.y - p.y;
+        const d = Math.hypot(dx, dy);
+        if (d < R && d > 0.5) {
+          const f = Math.pow(1 - d / R, 2) * 2.6 * strength;
+          const nx = dx / d;
+          const ny = dy / d;
+          // radial pull/push + tangential swirl
+          p.vx += (nx * mode * 0.8 - ny * 0.5) * f;
+          p.vy += (ny * mode * 0.8 + nx * 0.5) * f;
+        }
+      }
+
+      // slow ambient flow so the field is alive without the cursor
+      p.vx += Math.sin(p.y * 0.0045 + time) * 0.014;
+      p.vy += Math.cos(p.x * 0.0045 + time) * 0.014;
+
+      if (gravity) p.vy += 0.055;
+
+      p.vx *= 0.986;
+      p.vy *= 0.986;
+
+      const sp = Math.hypot(p.vx, p.vy);
+      if (sp > 7) {
+        p.vx *= 7 / sp;
+        p.vy *= 7 / sp;
+      }
+
+      p.x += p.vx;
+      p.y += p.vy;
+
+      if (p.x < 0) { p.x = 0; p.vx *= -0.7; }
+      else if (p.x > W) { p.x = W; p.vx *= -0.7; }
+      if (p.y < 0) { p.y = 0; p.vy *= -0.7; }
+      else if (p.y > H) { p.y = H; p.vy *= -0.7; }
+    }
+  }
+
+  function render() {
+    ctx.globalCompositeOperation = 'source-over';
+    if (trails) {
+      ctx.fillStyle = 'rgba(3, 4, 10, 0.22)';
+    } else {
+      ctx.fillStyle = '#03040a';
+    }
+    ctx.fillRect(0, 0, W, H);
+
+    ctx.globalCompositeOperation = 'lighter';
+    for (const p of particles) {
+      const s = p.r * 7;
+      ctx.globalAlpha = p.a;
+      ctx.drawImage(p.sprite, p.x - s, p.y - s, s * 2, s * 2);
+    }
+    ctx.globalAlpha = 1;
+
+    if (pointer.active) {
+      const R = BASE_RADIUS * (0.7 + 0.3 * force);
+      ctx.globalCompositeOperation = 'source-over';
+      ctx.beginPath();
+      ctx.arc(pointer.x, pointer.y, R, 0, Math.PI * 2);
+      ctx.strokeStyle = pointer.down ? 'rgba(160, 220, 255, 0.2)' : 'rgba(150, 190, 255, 0.08)';
+      ctx.lineWidth = 1;
+      ctx.stroke();
+    }
+  }
+
+  function frame() {
+    step();
+    render();
+    requestAnimationFrame(frame);
+  }
+
+  // Controls
+  modeBtn.addEventListener('click', () => {
+    mode *= -1;
+    modeBtn.textContent = mode === 1 ? 'Attract' : 'Repel';
+    modeBtn.classList.toggle('on', mode === -1);
+    modeBtn.setAttribute('aria-pressed', mode === -1 ? 'true' : 'false');
+    modeBtn.blur();
+  });
+
+  gravBtn.addEventListener('click', () => {
+    gravity = !gravity;
+    gravBtn.classList.toggle('on', gravity);
+    gravBtn.setAttribute('aria-pressed', gravity ? 'true' : 'false');
+    gravBtn.blur();
+  });
+
+  trailBtn.addEventListener('click', () => {
+    trails = !trails;
+    trailBtn.classList.toggle('on', trails);
+    trailBtn.setAttribute('aria-pressed', trails ? 'true' : 'false');
+    trailBtn.blur();
+  });
+
+  resetBtn.addEventListener('click', () => {
+    reset();
+    resetBtn.blur();
+  });
+
+  forceEl.addEventListener('input', () => {
+    force = parseFloat(forceEl.value) || 1;
+  });
+
+  addEventListener('keydown', (e) => {
+    if (e.metaKey || e.ctrlKey || e.altKey) return;
+    const k = e.key.toLowerCase();
+    if (k === ' ' || k === 'spacebar') {
+      e.preventDefault();
+      modeBtn.click();
+    } else if (k === 'g') {
+      gravBtn.click();
+    } else if (k === 't') {
+      trailBtn.click();
+    } else if (k === 'r') {
+      resetBtn.click();
+    }
+  });
+
+  fill();
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
